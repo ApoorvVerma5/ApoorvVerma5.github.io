@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://apoorvverma5.github.io/sitemap.xml
+Sitemap: https://apoorvverma5.github.io/pixcrate/sitemap.xml

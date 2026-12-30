@@ -1,0 +1,34 @@
+# Apoorv Verma
+
+> Apoorv Verma is a Lead AI/ML Engineer who designs AI agents that do whole jobs, and the checks that keep them honest. At Meta Sensing, a company in Tokyo, Apoorv leads ten engineers and designed two systems: LabForge, an AI scientist that takes a question all the way to a paper, and MetaAgentOS, which runs real lab machines and a robot arm. Personal projects include Hollow, a game town whose AI villagers remember what you did; Jarvis, an assistant that works on the laptop while the phone decides; and Pixcrate, a Chrome extension that saves the pictures on a page. Before that, Apoorv studied at IIT Patna and co-wrote three peer-reviewed papers, at CIKM 2023, ECML PKDD 2023 and EACL 2024.
+
+Portfolio: https://apoorvverma5.github.io/
+
+## Projects
+
+- [LabForge](https://apoorvverma5.github.io/#labforge): an AI scientist by Meta Sensing. Give it a research question: it reads the literature, finds the gap, runs experiments and writes the paper. Apoorv designed the system and built it with a team. In one real run it searched 9,197 sources, used 919 papers and drafted 21 pages. Anyone can [try it on the company's site](https://www.metaspectrabot.com/products/labforge).
+- [MetaAgentOS](https://apoorvverma5.github.io/#metaagentos): carries out LabForge's plans on real lab machines, such as a robot arm and a spectrometer, after a person approves. Designed and tested by Apoorv. Meta Sensing shows it as [Machine Orchestration](https://www.metaspectrabot.com/products/machine-orchestration).
+- [Hollow](https://apoorvverma5.github.io/#hollow): a game where every villager is an AI character with memories and goals. The full game isn't released yet, but visitors can walk around its 3D town in the browser.
+- [Jarvis](https://apoorvverma5.github.io/#jarvis): a Windows program and an Android app. The laptop does the work, even when its owner is out, and the phone approves anything risky.
+- [Pixcrate](https://chromewebstore.google.com/detail/mipjhbloalfmbiahhgkfgmecoakipejm): a Chrome extension that finds the pictures on a page and saves the ones you want. In the Chrome Web Store since August 2026, with a free basic version.
+- [Did It Pass?](https://apoorvverma5.github.io/#pass): a YouTube channel run on numbers. Its 49 videos reached 16 million views in eight weeks.
+
+## Papers
+
+- [Investigating the Impact of Multimodality and External Knowledge in Aspect-level Complaint and Sentiment Analysis](https://doi.org/10.1145/3583780.3614937), CIKM 2023
+- [Aspect-Based Complaint and Cause Detection: A Multimodal Generative Framework with External Knowledge Infusion](https://doi.org/10.1007/978-3-031-43427-3_6), ECML PKDD 2023, joint first author
+- [Meme-ingful Analysis: Enhanced Understanding of Cyberbullying in Memes Through Multimodal Explanations](https://arxiv.org/abs/2401.09899), EACL 2024
+
+## Experience
+
+- 2024 to now: Meta Sensing, Tokyo. Lead AI/ML Engineer, remote.
+- 2024: Rivi, San Francisco. Machine learning intern, remote.
+- 2023: Bellsystem24, Tokyo. Machine learning intern, on site.
+- 2022 to 2024: AI lab at IIT Patna. Student researcher with Prof. Sriparna Saha.
+- 2020 to 2024: IIT Patna. B.Tech in electrical and electronics engineering.
+
+## Contact
+
+- Email: ryan.apoorv123@gmail.com
+- LinkedIn: https://www.linkedin.com/in/apoorv-verma-2320b21bb
+- GitHub: https://github.com/ApoorvVerma5
