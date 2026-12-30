@@ -3,8 +3,11 @@
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const root = document.documentElement;
-const tall = matchMedia('(max-width: 60rem) and (orientation: portrait)').matches;
+const upright = matchMedia('(orientation: portrait)');
+const touch = matchMedia('(pointer: coarse)').matches;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || !!navigator.connection?.saveData;
+let tall = upright.matches;
+history.scrollRestoration = 'auto';
 
 /* The film */
 const film = $('.film'), sections = $$('[data-shot]'), order = [...new Set(sections.map(s => s.dataset.shot))], shots = {};
@@ -14,13 +17,16 @@ function load(name) {
   if (shots[name]) return shots[name];
   const el = document.createElement('div'), file = `media/${name}${tall ? '-p' : ''}`;
   el.className = 'shot';
+  el.dataset.name = name;
   el.innerHTML = `<img src="${file}.webp" alt="">`;
   if (!calm) {
     const v = document.createElement('video');
     Object.assign(v, { muted: true, playsInline: true, preload: 'auto', loop: name === 'town' });
     el.append(v);
-    const go = () => { if (shots[name] === el) v.src = file + '.mp4'; };   // the still first, then the film
-    $('img', el).decode().then(go, go);
+    // The still first, then the film. The first one streams. The others are fetched whole, because iPhones load no video before play()
+    v.ready = $('img', el).decode().catch(() => {})
+      .then(() => name === 'town' ? '' : fetch(file + '.mp4').then(r => r.blob()).then(b => URL.createObjectURL(b)).catch(() => ''))
+      .then(src => { if (shots[name] === el) v.src = src || file + '.mp4'; });
   }
   film.append(el);
   return shots[name] = el;
@@ -28,22 +34,29 @@ function load(name) {
 
 function unload(name) {
   const v = $('video', shots[name]);
-  if (v) { v.removeAttribute('src'); v.load(); }
+  if (v) { URL.revokeObjectURL(v.src); v.removeAttribute('src'); v.load(); }
   shots[name].remove();
   delete shots[name];
 }
 
-const canPlay = (v, ms) => new Promise((yes, no) => {
-  if (v.readyState > 2) return yes();
-  v.addEventListener('canplay', yes, { once: true });
-  setTimeout(no, ms);
-});
+async function roll(el, ms) {             // start its film. If that takes too long, or the phone saves power, the still stays
+  const v = $('video', el);
+  if (!v || paused) return;
+  try {
+    await Promise.race([v.ready.then(() => v.play()), new Promise((_, no) => setTimeout(no, ms))]);
+    el.classList.add('live');
+  } catch {
+    v.pause();
+    el.classList.remove('live');
+  }
+}
 
 async function show(i) {
   const name = sections[i].dataset.shot;
   if (name === now) return;
   now = name;
-  root.classList.toggle('is-day', sections[i].classList.contains('day'));
+  const day = root.classList.toggle('is-day', sections[i].classList.contains('day'));
+  $('meta[name="theme-color"]').content = day ? '#efe2cb' : '#0d1019';   // the phone's own bar follows the light
   const el = load(name), v = $('video', el);
   const swap = () => {
     if (now !== name) return;
@@ -51,12 +64,8 @@ async function show(i) {
     el.classList.add('on');
   };
   if (name === 'town') swap();            // its still is the film's first frame, so it can show at once
-  if (v) try {
-    v.currentTime = 0;
-    await canPlay(v, name === 'town' ? 20000 : 800);
-    if (now === name && !paused) await v.play();
-    el.classList.add('live');
-  } catch { /* the still stays */ }
+  if (v?.src) v.currentTime = 0;
+  await roll(el, name === 'town' ? 20000 : 800);
   swap();
   setTimeout(() => {                      // keep only this shot and its neighbours in memory
     if (now !== name) return;
@@ -73,6 +82,21 @@ const eye = new IntersectionObserver(seen => seen.forEach(s => {
   wait = setTimeout(show, now ? 90 : 0, sections.indexOf(s.target));
 }), { rootMargin: '-50% 0px' });
 sections.forEach(s => eye.observe(s));
+
+/* The phone was turned: the other set of films fits now */
+const wide = () => !matchMedia('(max-width: 60rem), (max-aspect-ratio: 3/2)').matches;
+upright.onchange = () => {
+  tall = upright.matches;
+  const i = sections.findIndex(s => s.dataset.shot === now);
+  if (wide() !== signs.classList.contains('pinned') && !walk.open) {
+    history.replaceState(null, '', '#' + sections[i].id);
+    history.scrollRestoration = 'manual';
+    return location.reload();
+  }
+  Object.keys(shots).forEach(unload);
+  now = '';
+  show(i);
+};
 
 /* The top bar steps aside while you read on, and returns when you scroll back */
 const top_ = $('.top');
@@ -120,7 +144,7 @@ if (!calm) setTimeout(() => {
 const SIGNS = [[72.0,35.0,80.9,34.1,59.3,45.3,50.4,53.5,72.4,64.7,43.6,59.6,91.3,36.3],[72.1,35.2,81.2,34.3,59.1,45.4,50.2,53.5,71.9,64.9,43.2,59.6,91.5,36.6],[72.2,35.3,81.5,34.5,59.0,45.5,50.0,53.6,71.4,65.2,42.7,59.6,91.7,36.9],[72.2,35.4,81.7,34.7,58.8,45.5,49.8,53.5,71.0,65.3,42.4,59.5,91.9,37.1],[72.3,35.5,81.9,34.8,58.7,45.5,49.7,53.5,70.7,65.4,42.1,59.4,92.1,37.3],[72.4,35.5,82.1,34.9,58.7,45.5,49.6,53.5,70.5,65.3,41.9,59.3,92.2,37.4],[72.4,35.5,82.1,35.0,58.7,45.4,49.6,53.4,70.4,65.2,41.9,59.1,92.3,37.4],[72.4,35.5,82.1,35.0,58.7,45.4,49.6,53.3,70.6,65.0,41.9,59.0,92.3,37.3],[72.4,35.4,82.0,34.9,58.8,45.2,49.7,53.3,70.8,64.7,42.1,58.9,92.3,37.2],[72.4,35.3,81.9,34.8,58.9,45.1,49.8,53.2,71.2,64.4,42.3,58.8,92.2,37.0],[72.3,35.2,81.7,34.7,59.0,45.0,50.0,53.1,71.6,64.1,42.7,58.7,92.0,36.8],[72.2,35.0,81.4,34.6,59.2,44.8,50.2,53.1,72.2,63.7,43.1,58.6,91.8,36.5],[72.2,34.8,81.1,34.4,59.4,44.7,50.4,53.0,72.7,63.4,43.5,58.6,91.6,36.2],[72.1,34.7,80.8,34.2,59.6,44.6,50.6,53.0,73.2,63.1,44.0,58.6,91.3,35.9],[72.0,34.6,80.5,34.0,59.7,44.6,50.8,53.0,73.7,62.9,44.4,58.6,91.1,35.7],[71.9,34.5,80.2,33.9,59.8,44.5,50.9,53.0,74.1,62.8,44.8,58.7,90.9,35.5],[71.8,34.4,80.0,33.7,59.9,44.5,51.1,53.0,74.3,62.7,45.0,58.8,90.7,35.3],[71.8,34.3,79.9,33.6,60.0,44.5,51.2,53.1,74.5,62.7,45.2,58.9,90.5,35.2],[71.7,34.3,79.8,33.6,60.0,44.6,51.2,53.1,74.5,62.8,45.3,59.1,90.5,35.2],[71.7,34.4,79.8,33.5,60.0,44.7,51.1,53.2,74.4,63.0,45.2,59.2,90.5,35.2],[71.8,34.4,79.9,33.6,59.9,44.8,51.1,53.3,74.2,63.3,45.1,59.3,90.5,35.3],[71.8,34.5,80.1,33.6,59.8,44.9,50.9,53.3,73.8,63.6,44.8,59.5,90.7,35.5],[71.9,34.7,80.3,33.7,59.6,45.0,50.8,53.4,73.4,64.0,44.4,59.6,90.8,35.7],[71.9,34.8,80.6,33.9,59.5,45.2,50.6,53.5,72.9,64.3,44.0,59.6,91.1,36.0],[72.0,35.0,80.9,34.1,59.3,45.3,50.4,53.5,72.4,64.7,43.6,59.6,91.3,36.3]];
 const signs = $('.signs'), names = $$('.signs a'), skills = $('.skills'), glows = [];
 const HOUSE = [[9, 10, 26], [6, 11, 18], [9, 12, 26], [4, 10, 14], [8, 15, 24], [5, 12, 18], [8, 10, 24]];   // below the sign, width, height: also in %
-if (!tall && innerWidth > 960) {
+if (wide()) {
   signs.classList.add('pinned');
   names.forEach((a, i) => {
     a.style.setProperty('--drop', [86, 24, 40, 46, 30, 26, 34][i] + 'px');
@@ -180,8 +204,7 @@ if (calm) hold.remove();
 hold.onclick = () => {
   paused = !paused;
   hold.textContent = paused ? 'Wake the town' : 'Pause the town';
-  const v = $('video', shots[now]);
-  paused ? v?.pause() : v?.play();
+  paused ? $('video', shots[now])?.pause() : roll(shots[now], 5000);
 };
 
 /* A sign takes you straight to its house: a short cut, then the camera arrives */
@@ -296,6 +319,7 @@ addEventListener('message', e => {
   const f = $('iframe', walk);
   if (!f || e.source !== f.contentWindow) return;
   if (e.data.leave) walk.close();
+  if (e.data.failed && !walk.classList.contains('ready')) bar.textContent = 'This device can’t open the 3D town. A computer can.';
   if (e.data.ready) {
     walk.classList.add('ready');
     f.focus();
@@ -333,6 +357,10 @@ const find = $('.find'), found = $('.found'), pick = $('.find .do'), told = $('.
 const chosen = () => $$(':checked', found);
 pick.onclick = async () => {
   if (!found.hidden) {
+    if (touch && navigator.canShare) {    // phones save several pictures at once through their own share sheet
+      const files = await Promise.all(chosen().map(c => fetch(c.value).then(r => r.blob()).then(b => new File([b], c.value.split('/').pop(), { type: b.type }))));
+      if (navigator.canShare({ files })) try { return await navigator.share({ files }); } catch (e) { if (e.name === 'AbortError') return; }
+    }
     chosen().forEach(c => Object.assign(document.createElement('a'), { href: c.value, download: c.value.split('/').pop() }).click());
     return;
   }
@@ -372,7 +400,7 @@ pick.onclick = async () => {
 const SHORTS = [[0,28640,"Which Dog Is The Most Polite? (Wait For No. 3)"],[1,3083,"Which Iconic Meme Recreation Deserved ?"],[2,3703,"Did The Dog Catch It? (Wait for last one)"],[3,70082,"Would You Choose The Cash Over Love?"],[5,32612,"Ranking the Most Chaotic Musical Chairs Moments (Wait for )"],[6,9039,"Ronaldo Retired… The Moments That Made Him Cry for Portugal (Wait for )"],[7,1714404,"Ranking Natalie Reynolds & Arthur Lima's Cutest Moments (Are They Dating?)"],[8,33360,"Ranking Natalie Reynolds vs Dan Thy: Same Trend, Who Did It Better?"],[9,32890,"Natalie Reynolds & Arthur Lima: Cutest Moments Ranked Part 2!"],[10,3817,"Ranking Beyblades That Got Out of Hand"],[13,25737,"Who Is The Real Patrick Jane? Ranking The Best Moments ‍"],[14,2622,"Who Is The Real Patrick Jane? Ranking The Best Moments Part 2"],[14,7122,"Did The Phone Survive? Ranking Phone Damage Tests"],[16,12189,"Ranking Toddlers Arguing With Parents (Who Won?)"],[17,40332,"Ranking Robert Pattinson Moments (The New James Bond?)"],[19,3066,"Ranking Bosses Asked For A GTA 6 Day Off (Would Yours Say Yes?)"],[20,32858,"Ranking Funniest \"Me Or GTA 6?\" Moments"],[20,41881,"Ranking The Best Drummer Moments"],[21,2911,"Ranking The Most Satisfying Screen Peels: Which One Wins?"],[23,28659,"Ranking Cadel and Mia's Funniest Couple Moments (Which Stage Are You In?)"],[25,31111,"Ranking The Boyfriends Behind The Boom Clap Trend (Would Yours Do This?)"],[26,10692,"His Prosthetic Fell Off Mid-Dance… Ezra Frech's Best DWTS Moments"],[27,70112,"Ranking Joseph Zada & McKenna Grace's Cutest Moments (They Lived Together?!)"],[27,1642098,"Ranking The Funniest HUSS HUSS HUSS Moments (Who Did It Best?)"],[28,27105,"Ranking The Craziest AI Roller Coaster Rides (Would You Ride?)"],[28,50397,"Ranking Haaland, Yamal & Mbappé's Funniest AI Football Parodies (Wait for )"],[29,88472,"Ranking The Funniest HUSS HUSS HUSS Moments (Part 2)"],[30,44774,"Ranking The Funniest Couple Moments (Jasmin & James vs Cadel & Mia)"],[31,28430,"Ranking Colby Martel's Craziest Name Guesses"],[33,137388,"Ranking The Sweetest Baby Love Moments"],[34,3227,"Ranking The Sweetest Baby Love Moments (Part 2)"],[35,11172787,"Ranking Funniest Christmas Gift Reactions"],[36,51338,"Ranking the Funniest Christmas Gift Reactions (Part 2)"],[39,80303,"Ranking First Reactions to Meeting a Newborn"],[41,114320,"Ranking Dads Doing Their Daughters' Trends"],[42,27630,"We Ranked The Funniest Christmas Games Ever"],[43,15739,"Ranking The Funniest VR Fails You Have To See"],[44,13232,"Ranking Wedding Fails Nobody Saw Coming"],[45,39474,"Ranking Baby Reactions To Mom Running Away: Which Is Best?"],[46,40613,"Ranking Hair Fails Nobody Saw Coming"],[47,156631,"Ranking Babies Who Instantly Regretted It"],[48,37210,"Ranking The Cutest Baby Trends: Which one wins?"],[49,33534,"Ranking Kids Who Lost The Fight With Sleep"],[50,987,"Ranking The Most Chaotic Elf On The Shelf Moments"],[50,26827,"Ranking Christmas Games That Went Wrong"],[50,33436,"Ranking The Worst Tattoo Reactions Ever"],[52,6532,"Ranking \"Losing Our Baby Faces Together\" Glow Ups"],[53,35701,"Ranking Winter Fails That Went Too Far"],[54,23000,"Ranking The Best Christmas Gift Reactions"]];
 (function chart() {
   const plot = $('.plot'), W = Math.max(300, plot.clientWidth), H = Math.max(270, plot.clientHeight), L = 96, R = 14, T = 22, B = 30, SMALL = 175e3, BIG = 11.9e6;
-  const say = $('.chart .after'), more = $('.chart .do');
+  const say = $('.chart .after'), more = $('.chart .do'), ground = say.textContent = say.textContent.replace('46 stars.', `46 stars. ${touch ? 'Tap' : 'Point at'} one to see its video.`);
   const x = d => L + 8 + d / 54 * (W - L - R - 16);
   let max = SMALL, big = false;
   const y = v => H - B - v / max * (H - T - B);
@@ -401,11 +429,11 @@ const SHORTS = [[0,28640,"Which Dog Is The Most Polite? (Wait For No. 3)"],[1,30
       if (k < 1) requestAnimationFrame(zoom);
     })(t0);
     more.textContent = big ? 'Back to the 46' : 'Look higher';
-    say.textContent = big ? 'From up here, the other 46 lie on the ground.' : '46 stars. Three more hang far above this sky.';
+    say.textContent = big ? 'From up here, the other 46 lie on the ground.' : ground;
   };
-  plot.onpointermove = e => {
+  plot.onpointerdown = plot.onpointermove = e => {
     const box = plot.getBoundingClientRect(), k = W / box.width, px = (e.clientX - box.left) * k, py = (e.clientY - box.top) * k;
-    let best = -1, far = 26;
+    let best = -1, far = e.pointerType === 'mouse' ? 26 : 44;
     SHORTS.forEach(([d, v], i) => { const g = Math.hypot(x(d) - px, y(v) - py); if (g < far && y(v) > T - 14) { far = g; best = i; } });
     dots.forEach((c, i) => c.classList.toggle('this', i === best));
     tip.hidden = best < 0;
@@ -413,9 +441,10 @@ const SHORTS = [[0,28640,"Which Dog Is The Most Polite? (Wait For No. 3)"],[1,30
     const [d, v, title] = SHORTS[best], left = x(d) / k;
     tip.textContent = title;
     tip.prepend(Object.assign(document.createElement('b'), { textContent: v.toLocaleString('en') + ' views' }));
-    tip.style.transform = `translate(${left}px, ${y(v) / k - 14}px) translate(${left > box.width / 2 ? '-100%' : '0'}, -100%)`;
+    const from = left > box.width / 2 ? left - tip.offsetWidth : left;   // beside the star, but never off the screen
+    tip.style.transform = `translate(${Math.max(0, Math.min(from, box.width - tip.offsetWidth))}px, ${y(v) / k - 14}px) translateY(-100%)`;
   };
-  plot.onpointerleave = () => { tip.hidden = true; dots.forEach(c => c.classList.remove('this')); };
+  plot.onpointerleave = e => { if (e.pointerType !== 'mouse') return; tip.hidden = true; dots.forEach(c => c.classList.remove('this')); };
 })();
 
 /* A short introduction, ready to pass on */
@@ -439,6 +468,7 @@ function stay() {
 let left = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return left = Date.now();
+  if (now === 'town') roll(shots.town, 5000);   // phones stop videos in the background
   const m = Math.round((Date.now() - left) / 6e4), back = $('.back');
   if (!m) return;
   back.textContent = `You were away for ${minutes(m)}. The town managed fine.`;
